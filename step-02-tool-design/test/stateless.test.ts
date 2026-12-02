@@ -135,6 +135,75 @@ describe("stateless /mcp", () => {
   });
 });
 
+type ListedTool = {
+  name: string;
+  title?: string;
+  outputSchema?: unknown;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean };
+};
+
+/** Asks the Worker for its tool list, the way a client does when it connects. */
+async function listTools(): Promise<ListedTool[]> {
+  const request = new Request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      Host: "localhost",
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": PROTOCOL_VERSION,
+      "Mcp-Method": "tools/list",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+      params: {
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+          "io.modelcontextprotocol/clientCapabilities": {},
+          "io.modelcontextprotocol/clientInfo": { name: "stateless-test", version: "1.0.0" },
+        },
+      },
+    }),
+  });
+  const body = (await readJsonRpc(await exports.default.fetch(request))) as unknown as {
+    result: { tools: ListedTool[] };
+  };
+  return body.result.tools;
+}
+
+describe("what clients see in tools/list", () => {
+  // Hosts decide on approval prompts from these hints, so a typo here changes
+  // what the user is asked. Pin them down.
+  const expected = {
+    list_notes: { readOnlyHint: true, destructiveHint: false },
+    get_note: { readOnlyHint: true, destructiveHint: false },
+    create_note: { readOnlyHint: false, destructiveHint: false },
+    delete_note: { readOnlyHint: false, destructiveHint: true },
+  };
+
+  it("lists exactly the four notes tools, each with a title, output schema and the right hints", async () => {
+    const tools = await listTools();
+    expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(expected).sort());
+
+    for (const tool of tools) {
+      const hints = expected[tool.name as keyof typeof expected];
+      expect(tool.title, tool.name).toBeTruthy();
+      expect(tool.outputSchema, tool.name).toBeDefined();
+      expect(tool.annotations, tool.name).toMatchObject(hints);
+    }
+  });
+
+  it("returns a short text summary next to the structured result", async () => {
+    const created = await call(1, "create_note", createArgs("Lahore Grocers"));
+    const text = created.result?.content?.[0]?.text ?? "";
+    const id = String(created.result?.structuredContent?.id);
+    // The text names the new ID, so a client that only shows text still works.
+    expect(text).toContain(id);
+    expect(text.length).toBeLessThan(200);
+  });
+});
+
 describe("notes in KV", () => {
   it("keeps a note between requests: create, get, list, delete", async () => {
     // Each call below is a separate request with a fresh McpServer, so the note
