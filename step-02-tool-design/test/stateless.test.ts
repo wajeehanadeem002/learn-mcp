@@ -1,4 +1,4 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
 // Records every McpServer the Worker creates. vi.hoisted runs before the mock
@@ -241,21 +241,68 @@ describe("notes in KV", () => {
     expect(second.result?.isError).toBeFalsy();
   });
 
-  it("returns a recoverable error, not a crash, for a missing note", async () => {
-    const result = await call(1, "delete_note", { id: crypto.randomUUID() });
-    expect(result.error).toBeUndefined();
-    expect(result.result?.isError).toBe(true);
-    expect(result.result?.content?.[0]?.text).toContain("nothing was deleted");
+});
+
+/** Asserts a reply is a tool error (not a protocol error) and returns its text. */
+function errorText(r: ToolResponse): string {
+  expect(r.error).toBeUndefined(); // a JSON-RPC error would be opaque to the model
+  expect(r.result?.isError).toBe(true);
+  return r.result?.content?.[0]?.text ?? "";
+}
+
+describe("errors the model can act on", () => {
+  it("says a missing note wasn't found and points to list_notes", async () => {
+    const id = crypto.randomUUID();
+    const read = errorText(await call(1, "get_note", { id }));
+    const del = errorText(await call(2, "delete_note", { id }));
+    expect(read).toContain(id);
+    expect(read).toContain("list_notes");
+    expect(del).toContain("nothing was deleted");
+    expect(del).toContain("list_notes");
   });
 
-  it("rejects input that breaks the schema", async () => {
-    const badId = await call(1, "get_note", { id: "note-1" });
-    const badCategory = await call(2, "create_note", { ...createArgs("X"), category: "email" });
-    const tooLong = await call(3, "create_note", { ...createArgs("X"), title: "x".repeat(101) });
+  it.each([
+    ["get_note", { id: "note-1" }, "Call list_notes to find it"],
+    ["create_note", { ...createArgs("X"), category: "email" }, "one of: call, meeting, follow_up, general"],
+    ["create_note", { body: "No title here" }, "title is required"],
+    ["create_note", { ...createArgs("X"), title: "   " }, "title must not be empty"],
+    ["create_note", { ...createArgs("X"), title: "x".repeat(101) }, "at most 100 characters"],
+    ["list_notes", { limit: 500 }, "Use nextCursor"],
+  ])("rejects bad input to %s with a message that says how to fix it", async (tool, args, hint) => {
+    expect(errorText(await call(1, tool, args))).toContain(hint);
+  });
 
-    for (const r of [badId, badCategory, tooLong]) {
-      // The SDK reports invalid arguments as a tool error the model can read.
-      expect(r.error ?? r.result?.isError).toBeTruthy();
-    }
+  it("tells the model to start over when a cursor gets nothing", async () => {
+    const r = await call(1, "list_notes", { cursor: "not-a-real-cursor" });
+    // Local KV returns an empty page for an unknown cursor; deployed KV may
+    // reject it instead. Either way the text must say how to recover.
+    const text = r.result?.content?.[0]?.text ?? "";
+    expect(text).toContain("without a cursor");
+  });
+
+  it("reports a storage fault as retryable, not as 'not found'", async () => {
+    // A value that isn't a valid note, as if KV handed back something broken.
+    const id = crypto.randomUUID();
+    await env.NOTES.put(`note:${id}`, "this is not JSON");
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const text = errorText(await call(1, "get_note", { id }));
+    expect(text).toContain("temporarily unavailable");
+    expect(text).toContain("Nothing was changed");
+    expect(text).not.toContain("No note with ID"); // a fault must not look like a missing note
+    expect(errorLog).toHaveBeenCalled(); // the real error is logged for us
+    errorLog.mockRestore();
+  });
+
+  it("warns against a blind retry when a save fails", async () => {
+    const put = vi.spyOn(env.NOTES, "put").mockRejectedValueOnce(new Error("KV is down"));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const text = errorText(await call(1, "create_note", createArgs("Faisalabad Foods")));
+    expect(text).toContain("call list_notes to check before trying again");
+    expect(text).not.toContain("KV is down"); // internal details stay out of the reply
+
+    put.mockRestore();
+    errorLog.mockRestore();
   });
 });

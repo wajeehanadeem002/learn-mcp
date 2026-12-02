@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { getNote, Note, NoteId } from "../notes/store";
+import { noteNotFound, storageFailure } from "./errors";
 
 export function registerGetNote(server: McpServer, kv: KVNamespace): void {
   server.registerTool(
@@ -20,18 +21,13 @@ export function registerGetNote(server: McpServer, kv: KVNamespace): void {
       },
     },
     async ({ id }) => {
-      const note = await getNote(kv, id);
-      if (!note) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: `No note with ID ${id}. Call list_notes to see the notes that exist and their IDs.`,
-            },
-          ],
-        };
+      let note: Note | null;
+      try {
+        note = await getNote(kv, id);
+      } catch (error) {
+        return storageFailure("read the note", error, "nothing");
       }
+      if (!note) return noteNotFound(id);
 
       const about = note.customer ? ` about ${note.customer}` : "";
       return {

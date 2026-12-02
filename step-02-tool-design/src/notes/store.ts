@@ -14,14 +14,20 @@ export const CUSTOMER_MAX = 100;
 
 /** What kind of note this is. An enum, so the model can't invent categories. */
 export const NoteCategory = z
-  .enum(["call", "meeting", "follow_up", "general"])
+  .enum(["call", "meeting", "follow_up", "general"], {
+    error: "category must be one of: call, meeting, follow_up, general. Use general if none fits.",
+  })
   .describe(
     "call: a phone or video call. meeting: an in-person visit. follow_up: something to do later. general: anything else.",
   );
 
 /** A note ID as create_note returns it (a UUID). */
 export const NoteId = z
-  .uuid("id must be a note ID returned by create_note or list_notes")
+  .uuid({
+    error:
+      "id must be a note ID (a UUID like '3f2b8c1e-...') as returned by create_note or list_notes. " +
+      "Call list_notes to find it; don't use a title or a number.",
+  })
   .describe("The note's ID, as returned by create_note or list_notes.");
 
 /** The full note, as stored in KV and returned by get_note. */
@@ -61,12 +67,15 @@ export async function createNote(kv: KVNamespace, input: NewNote): Promise<Note>
   return note;
 }
 
-/** Reads one note, or null if there is no note with this ID. */
+/**
+ * Reads one note, or null if there is no note with this ID. Throws if KV fails
+ * or the stored value isn't a valid note, so "not found" never hides a fault.
+ */
 export async function getNote(kv: KVNamespace, id: string): Promise<Note | null> {
   const raw = await kv.get(keyFor(id), "json");
+  if (raw === null) return null;
   // Parse what comes back: KV holds whatever was written, so don't trust its shape.
-  const parsed = Note.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  return Note.parse(raw);
 }
 
 /** Lists one page of note summaries, plus the cursor for the next page. */

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { listNotes, NoteSummary } from "../notes/store";
+import { storageFailure, toolError } from "./errors";
 
 export function registerListNotes(server: McpServer, kv: KVNamespace): void {
   server.registerTool(
@@ -14,10 +15,10 @@ export function registerListNotes(server: McpServer, kv: KVNamespace): void {
         "Does not return the full note text: use get_note for that. A note created in the last minute may not appear yet.",
       inputSchema: z.object({
         limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(50)
+          .number({ error: "limit must be a whole number from 1 to 50, or omitted for 20." })
+          .int("limit must be a whole number from 1 to 50.")
+          .min(1, "limit must be at least 1.")
+          .max(50, "limit can be at most 50. Use nextCursor to get more notes page by page.")
           .default(20)
           .describe("How many notes to return in this page, 1 to 50. Defaults to 20."),
         cursor: z
@@ -42,16 +43,35 @@ export function registerListNotes(server: McpServer, kv: KVNamespace): void {
       },
     },
     async ({ limit, cursor }) => {
-      const result = await listNotes(kv, { limit, cursor });
+      let result: Awaited<ReturnType<typeof listNotes>>;
+      try {
+        result = await listNotes(kv, { limit, cursor });
+      } catch (error) {
+        // KV rejects a cursor it didn't issue (or one that has expired). That
+        // is the model's to fix, so say how, rather than blaming storage.
+        if (cursor) {
+          console.error("list_notes failed with a cursor", error);
+          return toolError(
+            "That cursor is not valid or has expired. Call list_notes without a cursor to start again from the first page.",
+          );
+        }
+        return storageFailure("list the notes", error, "nothing");
+      }
 
-      const lines = result.notes.map(
-        (n) => `- ${n.title} (${n.category}${n.customer ? `, ${n.customer}` : ""}) id ${n.id}`,
-      );
-      const more = result.nextCursor ? "\nMore notes exist: call list_notes again with the nextCursor." : "";
-      const text =
-        result.notes.length === 0
-          ? "No notes found."
-          : `${result.notes.length} note(s):\n${lines.join("\n")}${more}`;
+      let text: string;
+      if (result.notes.length === 0) {
+        // An empty page after a cursor is either the end of the list or a
+        // cursor from somewhere else; tell the model both, so it can recover.
+        text = cursor
+          ? "No more notes after this cursor. If you expected more, call list_notes without a cursor to start from the first page."
+          : "No notes yet. Use create_note to save one.";
+      } else {
+        const lines = result.notes.map(
+          (n) => `- ${n.title} (${n.category}${n.customer ? `, ${n.customer}` : ""}) id ${n.id}`,
+        );
+        const more = result.nextCursor ? "\nMore notes exist: call list_notes again with the nextCursor." : "";
+        text = `${result.notes.length} note(s):\n${lines.join("\n")}${more}`;
+      }
 
       return {
         content: [{ type: "text", text }],

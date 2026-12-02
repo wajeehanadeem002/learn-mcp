@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { deleteNote, NoteId } from "../notes/store";
+import { deleteNote, type Note, NoteId } from "../notes/store";
+import { noteNotFound, storageFailure } from "./errors";
 
 export function registerDeleteNote(server: McpServer, kv: KVNamespace): void {
   server.registerTool(
@@ -24,18 +25,15 @@ export function registerDeleteNote(server: McpServer, kv: KVNamespace): void {
       },
     },
     async ({ id }) => {
-      const deleted = await deleteNote(kv, id);
-      if (!deleted) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: "text",
-              text: `No note with ID ${id}, so nothing was deleted. Call list_notes to see the notes that exist and their IDs.`,
-            },
-          ],
-        };
+      let deleted: Note | null;
+      try {
+        deleted = await deleteNote(kv, id);
+      } catch (error) {
+        // The read or the delete may have failed, so we can't promise nothing changed.
+        return storageFailure("delete the note", error, "unknown");
       }
+      if (!deleted) return noteNotFound(id, ", so nothing was deleted");
+
       return {
         content: [{ type: "text", text: `Deleted note "${deleted.title}" (ID ${deleted.id}).` }],
         structuredContent: { id: deleted.id, title: deleted.title },

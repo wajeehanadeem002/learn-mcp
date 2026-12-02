@@ -1,6 +1,19 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { BODY_MAX, createNote, CUSTOMER_MAX, Note, NoteCategory, TITLE_MAX } from "../notes/store";
+import { storageFailure } from "./errors";
+
+/**
+ * A required, trimmed text field whose every error message names the field,
+ * the rule and the fix, because the SDK returns these messages to the model.
+ */
+function text(field: string, max: number, hint: string) {
+  return z
+    .string({ error: `${field} is required and must be text. ${hint}` })
+    .trim()
+    .min(1, `${field} must not be empty. ${hint}`)
+    .max(max, `${field} must be at most ${max} characters. Shorten it and try again.`);
+}
 
 export function registerCreateNote(server: McpServer, kv: KVNamespace): void {
   server.registerTool(
@@ -12,24 +25,14 @@ export function registerCreateNote(server: McpServer, kv: KVNamespace): void {
         "Use this when the user asks to note, record, log or remember something. " +
         "Each call creates a separate note and returns its ID; it never changes an existing note.",
       inputSchema: z.object({
-        title: z
-          .string()
-          .trim()
-          .min(1, "title must not be empty")
-          .max(TITLE_MAX, `title must be at most ${TITLE_MAX} characters`)
-          .describe(`A short title, at most ${TITLE_MAX} characters, e.g. 'Price list for Karachi Foods'.`),
-        body: z
-          .string()
-          .trim()
-          .min(1, "body must not be empty")
-          .max(BODY_MAX, `body must be at most ${BODY_MAX} characters`)
-          .describe(`The note text, at most ${BODY_MAX} characters.`),
+        title: text("title", TITLE_MAX, "Give a short title, e.g. 'Price list for Karachi Foods'.").describe(
+          `A short title, at most ${TITLE_MAX} characters, e.g. 'Price list for Karachi Foods'.`,
+        ),
+        body: text("body", BODY_MAX, "Put the note itself here.").describe(
+          `The note text, at most ${BODY_MAX} characters.`,
+        ),
         category: NoteCategory.default("general"),
-        customer: z
-          .string()
-          .trim()
-          .min(1)
-          .max(CUSTOMER_MAX)
+        customer: text("customer", CUSTOMER_MAX, "Omit customer if the note isn't about one customer.")
           .optional()
           .describe("The customer account the note is about, e.g. 'Karachi Foods'. Omit if it isn't about one customer."),
       }),
@@ -42,7 +45,14 @@ export function registerCreateNote(server: McpServer, kv: KVNamespace): void {
       },
     },
     async ({ title, body, category, customer }) => {
-      const note = await createNote(kv, { title, body, category, customer: customer ?? null });
+      let note: Note;
+      try {
+        note = await createNote(kv, { title, body, category, customer: customer ?? null });
+      } catch (error) {
+        // The write may have landed before the error, and retrying blindly
+        // would create a duplicate, so the message says to check first.
+        return storageFailure("save the note", error, "unknown");
+      }
       return {
         // Return the ID: the model needs it to read or delete this note later.
         content: [{ type: "text", text: `Created note "${note.title}" with ID ${note.id}.` }],
