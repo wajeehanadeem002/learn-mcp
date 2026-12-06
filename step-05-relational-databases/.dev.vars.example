@@ -1,0 +1,24 @@
+# Local secrets for `wrangler dev`. Copy this file to .dev.vars (never commit
+# .dev.vars) and fill in your own values.
+
+# Signs session cookies and encrypts the JWT signing key. Generate one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-random-32-byte-secret
+
+# Locally the server runs at localhost; the deployed URL is in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# The business database: Neon's DIRECT connection string (not the "-pooler"
+# one) for your step-05-dev branch, from the Neon console's Connect dialog with
+# connection pooling off. Used by `wrangler dev` and `npm run pg:migrate`.
+# The deployed Worker gets the step-05 branch's string instead, with
+#   npx wrangler secret put DATABASE_URL
+# Neon's console shows sslmode=require; change it to sslmode=verify-full. pg
+# already treats require as verify-full (it checks Neon's certificate) and warns
+# that pg 9 will make require weaker, so say what you mean.
+DATABASE_URL=postgresql://USER:PASSWORD@ep-XXXX.REGION.aws.neon.tech/neondb?sslmode=verify-full
+
+# For `npm test`: a database the tests may create other databases on. Each run
+# creates its own test_run_* database here, applies the migrations, runs the
+# tests against it and drops it. Use the same step-05-dev direct string.
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@ep-XXXX.REGION.aws.neon.tech/neondb?sslmode=verify-full
