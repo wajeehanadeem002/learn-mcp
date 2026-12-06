@@ -1,0 +1,3 @@
+
+# Full schema from `npm run auth:generate`: compare it with migrations/ and copy only the new parts into a new numbered migration
+auth-schema.generated.sql
