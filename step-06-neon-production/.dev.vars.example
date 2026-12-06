@@ -1,0 +1,43 @@
+# Local values for this step. Four git-ignored files, each holding only what
+# one tool needs. Never commit any of them; this example is the only one in git.
+#
+# Neon's console shows connection strings with sslmode=require; change it to
+# sslmode=verify-full. pg already treats require as verify-full (it checks
+# Neon's certificate) and warns that pg 9 will make require weaker, so say what
+# you mean. Use the DIRECT string (connection pooling off, no "-pooler" in the
+# host): Hyperdrive pools connections itself, and migrations need a direct one.
+
+# ---------------------------------------------------------------------------
+# .dev.vars (this file's real copy): secrets for `wrangler dev` and the tests
+# ---------------------------------------------------------------------------
+
+# Signs session cookies and encrypts the JWT signing key. Generate one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-random-32-byte-secret
+
+# Locally the server runs at localhost; the deployed URL is in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# For `npm test`: the step-06-dev branch as the OWNER (neondb_owner). Each run
+# creates its own test_run_* database there, applies the migrations, runs the
+# tests against it and drops it.
+TEST_DATABASE_URL=postgresql://neondb_owner:PASSWORD@ep-XXXX.REGION.aws.neon.tech/neondb?sslmode=verify-full
+
+# ---------------------------------------------------------------------------
+# .env: read by Wrangler itself (not passed to the Worker as a var)
+# ---------------------------------------------------------------------------
+# What the HYPERDRIVE binding connects to under `wrangler dev` and `npm test`:
+# the step-06-dev branch as sales_app, the connector role. Never the owner: the
+# tests refuse to run if this logs in as anyone else.
+#
+# CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://sales_app:PASSWORD@ep-XXXX.REGION.aws.neon.tech/neondb?sslmode=verify-full
+
+# ---------------------------------------------------------------------------
+# .env.step-06-dev and .env.step-06: the OWNER, for the npm run pg:* scripts
+# ---------------------------------------------------------------------------
+# Migrations and seeding need the owner. Only these two files ever hold its
+# password; the Worker never does.
+#   .env.step-06-dev  ->  npm run pg:migrate, pg:status, pg:seed      (dev branch)
+#   .env.step-06      ->  npm run pg:migrate:step, pg:seed:step       (production branch)
+#
+# DATABASE_URL=postgresql://neondb_owner:PASSWORD@ep-XXXX.REGION.aws.neon.tech/neondb?sslmode=verify-full

@@ -1,0 +1,69 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live while graded.
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag: Node.js
+  // compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-12-06",
+  "observability": {
+    "enabled": true
+  },
+  // Some packages import Zod as "zod" and others as "zod/v4". With Better
+  // Auth's dynamic imports in the bundle, esbuild then sets them up in the
+  // wrong order and the Worker fails at startup ("ZodLazy is not a
+  // constructor"). Pointing both at one entry point gives one Zod, set up once.
+  "alias": {
+    "zod/v4": "zod"
+  },
+  // This Worker's public origin. Better Auth uses it as the OAuth issuer and
+  // builds the MCP resource (…/mcp) from it, so tokens are only valid here.
+  // `wrangler dev` overrides it with http://localhost:8787 from .dev.vars.
+  // BETTER_AUTH_SECRET is a secret, not a var: set it with
+  //   npx wrangler secret put BETTER_AUTH_SECRET
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-06.wajeeha-mcp.workers.dev"
+  },
+  // Declares the secrets by name only (never their values), so `wrangler types`
+  // types them without reading .dev.vars, and `wrangler dev` warns if one is
+  // missing. There is no database secret: the Worker reaches Neon only through
+  // Hyperdrive below, and holds no connection string of its own.
+  "secrets": {
+    "required": ["BETTER_AUTH_SECRET"]
+  },
+  // The business data: Neon's step-06 branch, through Hyperdrive, which pools
+  // connections next to the database so each tool call doesn't pay for a new
+  // Postgres connection. The config logs in as sales_app, the connector role
+  // (db/migrations/0005), never as the owner. Created once with:
+  //   npx wrangler hyperdrive create learn-mcp-step-06 --connection-string="<step-06 sales_app DIRECT string>" --caching-disabled
+  // Caching stays OFF: a cached result is keyed by the query text, not by the
+  // company set in the transaction, so it could hand one company another's
+  // rows (book lesson 19.10).
+  // Locally, wrangler dev and the tests use the dev branch instead, from
+  // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .env (git-ignored),
+  // never a localConnectionString here, which would put a password in git.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "b2ca66bd268744cd9a5aa401d4be320a"
+    }
+  ],
+  // No KV namespace: the notes from steps 2 to 4 are replaced by sales data in
+  // Neon (HYPERDRIVE above).
+  // Better Auth's database: users, sessions, companies, members and OAuth
+  // clients. D1 holds auth data only; business data never goes here. Each step
+  // has its own, so a later auth migration never breaks an earlier step.
+  // Created once with:
+  //   npx wrangler d1 create learn-mcp-step-06-auth
+  // The schema comes from Better Auth's CLI as SQL files in migrations/, applied
+  // with `wrangler d1 migrations apply`. `wrangler dev` and the tests use a
+  // local copy, not this one.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-06-auth",
+      "database_id": "6fa6f48f-9094-4db6-a64f-f25bf74996ab",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
