@@ -1,0 +1,44 @@
+[
+  {
+    "id": "code-hdmi",
+    "kind": "code",
+    "need": "Do we still sell CBL-HDMI-2M?",
+    "expect": { "product": "HDMI Cable" }
+  },
+  {
+    "id": "code-organizer",
+    "kind": "code",
+    "need": "What does STN-ORG-01 cost?",
+    "expect": { "product": "Desk Organizer" }
+  },
+  {
+    "id": "code-chair",
+    "kind": "code",
+    "need": "A customer wants 20 of FRN-CHR-01.",
+    "expect": { "product": "Office Chair" }
+  },
+  {
+    "id": "need-reading-light",
+    "kind": "meaning",
+    "need": "a light for reading at a desk",
+    "expect": { "product": "Desk Lamp" }
+  },
+  {
+    "id": "need-tidy-desk",
+    "kind": "meaning",
+    "need": "something to keep a messy desk tidy",
+    "expect": { "product": "Desk Organizer" }
+  },
+  {
+    "id": "need-screen-height",
+    "kind": "meaning",
+    "need": "raise my screen so I stop hunching over",
+    "expect": { "product": "Monitor Arm" }
+  },
+  {
+    "id": "off-topic",
+    "kind": "off-topic",
+    "need": "something for keeping vaccines cold",
+    "expect": "abstain"
+  }
+]

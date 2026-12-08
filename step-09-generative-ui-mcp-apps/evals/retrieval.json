@@ -1,0 +1,74 @@
+[
+  {
+    "id": "alpha-first-order-discount",
+    "company": "alpha",
+    "question": "Can I knock 15 percent off for someone buying from us for the first time?",
+    "expect": { "document_id": "discounts", "line": 4 }
+  },
+  {
+    "id": "alpha-opened-box-refund",
+    "company": "alpha",
+    "question": "A customer opened the box last week and now wants their money back. Is that allowed?",
+    "expect": { "document_id": "returns", "line": 5 }
+  },
+  {
+    "id": "alpha-new-client-on-account",
+    "company": "alpha",
+    "question": "Can a brand-new client buy on account straight away?",
+    "expect": { "document_id": "credit-terms", "line": 4 }
+  },
+  {
+    "id": "alpha-po-number",
+    "company": "alpha",
+    "question": "Do I need a PO number for a big order on credit?",
+    "expect": { "document_id": "credit-terms", "line": 8 }
+  },
+  {
+    "id": "alpha-arrived-broken",
+    "company": "alpha",
+    "question": "The parcel turned up broken. What do we do for the customer?",
+    "expect": { "document_id": "returns", "line": 6 }
+  },
+  {
+    "id": "alpha-off-topic",
+    "company": "alpha",
+    "question": "What time does the warehouse close on Fridays?",
+    "expect": "abstain"
+  },
+  {
+    "id": "beta-first-order-discount",
+    "company": "beta",
+    "question": "How much off can I give someone ordering from us for the first time?",
+    "expect": { "document_id": "discounts", "line": 4 }
+  },
+  {
+    "id": "beta-opened-item-return",
+    "company": "beta",
+    "question": "Can a customer send back something they have already opened?",
+    "expect": { "document_id": "returns", "line": 5 }
+  },
+  {
+    "id": "beta-days-to-pay",
+    "company": "beta",
+    "question": "How many days do customers on credit get to pay their invoice?",
+    "expect": { "document_id": "credit-terms", "line": 5 }
+  },
+  {
+    "id": "beta-school-purchase-order",
+    "company": "beta",
+    "question": "A school wants to pay us with a purchase order. Can they?",
+    "expect": { "document_id": "credit-terms", "line": 8 }
+  },
+  {
+    "id": "beta-return-postage",
+    "company": "beta",
+    "question": "Who pays the postage when goods come back to us?",
+    "expect": { "document_id": "returns", "line": 7 }
+  },
+  {
+    "id": "beta-off-topic",
+    "company": "beta",
+    "question": "How do I reset my email password?",
+    "expect": "abstain"
+  }
+]

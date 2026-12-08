@@ -1,0 +1,25 @@
+{
+  // The widgets run in a browser (the host's sandboxed iframe), not in the
+  // Worker, so they get their own settings: the DOM library and React's JSX.
+  // Vite bundles them; TypeScript only type-checks (npm run typecheck).
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "es2022",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "isolatedModules": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    // vite/client types the CSS imports. node is only for the server's sales
+    // modules, which the widgets import TYPES from (import type, erased when
+    // bundled), so the widget and the tool can never disagree on a field.
+    "types": ["vite/client", "node"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["dist"]
+}
