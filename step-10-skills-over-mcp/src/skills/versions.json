@@ -1,0 +1,14 @@
+{
+  "monthly-sales-review": [
+    {
+      "version": "1.0.0",
+      "digest": "sha256:9710af8e2e98b1ddd1420564e8c6d4cfa677877faa6b78b1cce32ce5510b044c",
+      "notes": "First release: chart, orders table, playbook check and a short narrative with recommendations."
+    },
+    {
+      "version": "1.1.0",
+      "digest": "sha256:225f6b1a74cfc3e95ed3ae9488cb6503c6a7a910549a3cb3291a8c0c0ec9587f",
+      "notes": "Tools vs skill review: adds the fiscal-year-to-date step (moved from get_company_settings' description); per-call rules (currency, no re-adding, paging) now live in the tool descriptions; drops the unused large-sale threshold."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+
+# Full schema from `npm run auth:generate`: compare it with migrations/ and copy only the new parts into a new numbered migration
+auth-schema.generated.sql
+
+# Widget build output from `npm run build:widgets` (it runs before dev, test, typecheck and deploy)
+widgets/dist/
+src/widgets/bundles.generated.ts
+
+# Shared skills embedded from src/skills/<name>/ by `npm run build:skills` (it runs before dev, test, typecheck and deploy)
+src/skills/files.generated.ts
