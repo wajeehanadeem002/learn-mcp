@@ -1,0 +1,12 @@
+{
+  "test-lexicon-v1": {
+    "foundInTop3": 7,
+    "correctAbstentions": 2,
+    "products": { "codes": 3, "meaning": 3, "abstentions": 1 }
+  },
+  "@cf/baai/bge-m3": {
+    "foundInTop3": 10,
+    "correctAbstentions": 2,
+    "products": { "codes": 3, "meaning": 3, "abstentions": 1 }
+  }
+}
